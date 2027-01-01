@@ -663,6 +663,7 @@ impl FatVolume {
                 seq_state = seq_state.update(lfn_buffer, start, this_seqno, csum, buffer);
                 ControlFlow::Continue(())
             } else if let SeqState::Complete { csum } = seq_state {
+                seq_state = SeqState::Waiting;
                 if csum == de.name.csum() {
                     // Checksum is good, and all the pieces are there
                     func(de, Some(lfn_buffer.as_str()))
