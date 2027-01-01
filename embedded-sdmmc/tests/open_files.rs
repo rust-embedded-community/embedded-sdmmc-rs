@@ -170,6 +170,15 @@ fn open_non_raw() {
     };
 }
 
+#[test]
+fn create_a_file_with_volume_name() {
+    let mut volume_mgr = TestVolumeManager::new();
+    let volume = volume_mgr.open_fat16_volume();
+    let root_dir = volume_mgr.open_root_dir(volume).expect("open root dir");
+    let opened = volume_mgr.open_file_in_dir(root_dir, "P-FAT16", Mode::ReadWriteCreate);
+    assert!(opened.is_ok());
+}
+
 // ****************************************************************************
 //
 // End Of File
