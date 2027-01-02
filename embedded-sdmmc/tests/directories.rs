@@ -647,6 +647,44 @@ fn fat32_iterate_dir_break_stops_immediately() {
     volume_mgr.close_dir(root_dir).expect("close root");
 }
 
+#[test]
+fn a_file_without_long_name_does_not_get_other_file_long_name() {
+    let mut volume_mgr = TestVolumeManager::new();
+    let volume = volume_mgr.open_fat32_volume();
+    let root_dir = volume_mgr.open_root_dir(volume).expect("open root dir");
+
+    // A long name must already have been read when FILE215.TXT is listed
+    // so we need to make sure that file comes AFTER XOPYO~16.TXT which is
+    // the last one with a long name in test volume manager
+    for name in [
+        "GAP0", // The volume has 5 free slots after deleted files. So fill them in first
+        "GAP1",
+        "GAP2",
+        "GAP3",
+        "GAP4",
+        "FILE215.TXT", // This file will get the same checksum as XOPYO~16.TXT, but no long name of its own
+    ] {
+        let file = volume_mgr
+            .open_file_in_dir(root_dir, name, Mode::ReadWriteCreate)
+            .expect("create a file");
+        volume_mgr.close_file(file).expect("close file");
+    }
+
+    let mut storage = [0u8; 128];
+    let mut lfn_buffer = LfnBuffer::new(&mut storage);
+
+    let mut listed = Vec::new();
+
+    volume_mgr
+        .iterate_dir_lfn(root_dir, &mut lfn_buffer, |entry, long_name| {
+            listed.push((entry.name.to_string(), long_name.map(String::from)));
+            ControlFlow::Continue(())
+        })
+        .expect("list dir");
+
+    assert_eq!(listed.last(), Some(&(String::from("FILE215.TXT"), None)));
+}
+
 // ****************************************************************************
 //
 // End Of File
