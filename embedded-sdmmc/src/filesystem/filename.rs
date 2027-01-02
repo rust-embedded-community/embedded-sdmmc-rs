@@ -294,8 +294,10 @@ impl<'a> LfnBuffer<'a> {
         // values to encode (see UTF-16 Surrogate Pairs).
         //
         // We cache the decoded chars into this array so we can iterate them
-        // backwards. It's 60 bytes, but it'll have to do.
-        let mut char_vec: heapless::Vec<char, 13> = heapless::Vec::new();
+        // backwards. It's 64 bytes, but it'll have to do. One part has up to 13
+        // chars, but there might be half a surrogate pair left over from the last one.
+        // Hence 14 chars cover all the cases.
+        let mut char_vec: heapless::Vec<char, 14> = heapless::Vec::new();
         // Now do the decode, including the unpaired surrogate (if any) from
         // last time (maybe it has a pair now!)
         let mut is_first = true;
@@ -539,6 +541,23 @@ mod test {
             0x0039, 0xd83d,
         ]);
         assert_eq!(buf.as_str(), "😀0123456789😀.txt");
+    }
+
+    #[test]
+    fn missing_surrogate_piece_does_not_panic() {
+        let mut storage = [0u8; 64];
+        let mut buf: LfnBuffer = LfnBuffer::new(&mut storage);
+
+        buf.push(&[
+            0xde00, 0x002e, 0x0074, 0x0078, 0x0074, 0x0000, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff,
+            0xffff, 0xffff,
+        ]);
+        buf.push(&[
+            0x0041, 0x0042, 0x0043, 0x0044, 0x0045, 0x0046, 0x0047, 0x0048, 0x0049, 0x004a, 0x004b,
+            0x004c, 0x004d,
+        ]);
+
+        assert_eq!(buf.as_str(), "ABCDEFGHIJKLM\u{fffd}.txt");
     }
 }
 
